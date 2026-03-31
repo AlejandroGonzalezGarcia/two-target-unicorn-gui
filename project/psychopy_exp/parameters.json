@@ -1,0 +1,23 @@
+{
+    "monitor": {
+        "refresh_rate": 60,
+        "resolution": [2240, 1260],
+        "window_size": [1200, 800],
+        "fullscr": false,
+        "units": "pix"
+    },
+    "ssvep": {
+        "trial_num": 5,
+        "trial_duration": 20.0,
+        "min_trial_duration": 1.0,
+        "waveform": "square",
+        "phase_offset": [0,0]
+    },
+    "stimulus": {
+        "stimuli_num": 1,
+        "stimuli_shapes": ["square"],
+        "stimuli_frequencies": [6],
+        "stimuli_position": [[0, 0]],
+        "stimuli_size": [[220, 220]]
+    }
+}

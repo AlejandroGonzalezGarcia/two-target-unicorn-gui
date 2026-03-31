@@ -1,0 +1,11 @@
+stream: # parameters for streaming unicorn device
+  max_chunk_size: 128 # max number of samples pulled per LSL read 
+  timeout: 0.2 # duration in seconds before stream reading times out
+buffer: # parameters for circular buffer shared between main process and background threads
+  buffer_duration: 2.0 # buffer duration in seconds
+plot_time:
+  plot_duration: 1.0 # time in seconds that the plot covers
+  n_channels: 8 # number of channels displayed
+participant:
+  participant_id: "dummy" 
+

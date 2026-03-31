@@ -1,0 +1,73 @@
+from psychopy import visual, event, core
+import time
+from pathlib import Path
+import json
+from pylsl import local_clock
+
+def display_message(win, text, display_duration=2.0, location=(0,0), size=1.0):
+    message = visual.TextStim(win, text=text, pos=location, height=size)
+    message.draw()
+    win.flip()
+    core.wait(display_duration)
+
+def save_results(participant_id, data, folder="results"):
+    """
+    saves experiment results
+
+    parameters
+    ----
+    participant_id: str
+        participant id
+    folder: str
+        name of folder where results are stored
+    """
+
+    # create folder (one folder PER participant)
+    base_dir = Path(__file__).parent
+    dir = base_dir / folder
+    dir.mkdir(exist_ok=True)
+
+    # file to store results
+    file = dir / f"{participant_id}responses.json"
+    
+    
+    # write .json file
+    with open(file, "w") as f:
+        json.dump(data, f, indent=4)
+        print(f"Saved experiment responses to {file}")
+
+
+def send_marker(marker_queue, event, trial="None"):
+    """"
+    sends marker to queue
+
+    paremeters
+    -----
+    marker_queue: queue.Queue
+        marker queue
+    event: str ??
+        event (trial start, decision, etc)
+    trial: int
+        trial number
+    """
+    if marker_queue is None:
+        return
+    
+    marker = {
+        "timestamp": local_clock(), # LSL clock should be synced with that from the main process
+        "event": event,
+        "trial": trial
+    }
+
+    marker_queue.put(marker)
+    print(f"Sending marker: {marker['event']}")
+
+def decode_flag(decode_active, status):
+    if status not in ["start", "stop"]:
+        raise ValueError("argument to update decode status must be either 'start' or 'stop'")
+    if status == "start":
+        decode_active.set()
+        print("Started decoding")
+    elif status == "stop":
+        decode_active.clear()
+        print("Stopped decoding")
