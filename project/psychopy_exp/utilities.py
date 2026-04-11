@@ -4,7 +4,7 @@ from pathlib import Path
 import json
 from pylsl import local_clock
 
-def display_message(win, text, display_duration=2.0, location=(0,0), size=1.0):
+def display_message(win, text, display_duration=2.0, location=(0,0), size=50.0):
     message = visual.TextStim(win, text=text, pos=location, height=size)
     message.draw()
     win.flip()

@@ -26,12 +26,13 @@ class Trial:
         random.shuffle(self.frequencies)
         # randomize location indices
         random.shuffle(self.locations)
-
+        print(f"created trial with locations: {self.locations}")
         # assign a location to a target and the frequency with the corresponding index to that same target
         for i, target in enumerate(self.targets):
             target.frequency = self.frequencies[i]
             target.position = self.locations[i]
             target.frames_per_cycle = self.refresh_rate // target.frequency
+            target.update_position()
 
         # calculate frames for trial
         self.total_frames = int(self.refresh_rate * self.duration)
@@ -82,6 +83,7 @@ class Trial:
 
             # draw target 
             for target in self.targets:
+                # print(f"Drawing {target.shape}")
                 if target.is_on_this_frame(frameN, target.frames_per_cycle):
                     target.draw_target()
             # send marker for stimulus onset
@@ -183,10 +185,12 @@ class Trial:
         # initialize trial list
         trial_list = []
         for _ in range(num_trials):
+            # print("Creating trial")
             # initialize target list
             targets = []
             # create targets according to parameters
             for i, shape in enumerate(shapes):
+                # print(f"Shape: {shape}")
                 targets.append(Target(shape, sizes[i], win))
             # append trial to trial list
             trial_list.append(Trial(targets, freqs, positions, refresh_hz, trial_duration))

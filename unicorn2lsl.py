@@ -7,7 +7,9 @@ from pylsl import StreamInfo, StreamOutlet
 from serial.tools import list_ports
 
 # TODO: LOOK AT BLUETOOTH PORTS, PROMPT USER TO SELECT DEVICE, MAKE GENERALIZABLE ACROSS OS PLATFORMS
-device='/dev/cu.UN-20220329'
+# device='/dev/cu.UN-20220329'
+device = "/dev/rfcomm0"
+
 
 blocksize=0.2
 timeout=5 # define time required before software times out

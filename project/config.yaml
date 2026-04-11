@@ -7,5 +7,7 @@ plot_time:
   plot_duration: 1.0 # time in seconds that the plot covers
   n_channels: 8 # number of channels displayed
 participant:
-  participant_id: "dummy" 
+  participant_id: "aurore" 
+# experiment_parameters:
+
 

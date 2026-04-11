@@ -1,6 +1,7 @@
 import yaml
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Union
 
 # ----DEFINE DATACLASSES
 @dataclass
@@ -10,16 +11,20 @@ class StreamConfig:
 
 @dataclass
 class BufferConfig:
-    buffer_duration: float | int
+    buffer_duration: Union[float, int]
 
 @dataclass
 class PlotTimeConfig:
-    plot_duration: float | int
+    plot_duration: Union[float, int]
     n_channels: int
 
 @dataclass
 class ParticipantConfig:
     participant_id: str
+
+# @dataclass
+# class PsychopyConfig:
+
 
 @dataclass
 class Config:

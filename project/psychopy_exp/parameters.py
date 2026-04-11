@@ -2,6 +2,7 @@ import json
 import numpy as np
 from pathlib import Path
 from dataclasses import dataclass
+from typing import List
 
 ###########---PROCESSES PARAMETERS AND HANDLES ANY ERRORS
 
@@ -9,8 +10,8 @@ from dataclasses import dataclass
 @dataclass(frozen=True)
 class Config:
     refresh_hz: int
-    resolution: list[int]
-    window_size: list[int]
+    resolution: List[int]
+    window_size: List[int]
     fullscr: bool
     units: str
 
@@ -18,13 +19,13 @@ class Config:
     trial_num: int
     min_trial_duration: float
     waveform: str
-    phase_offset: list[int]
+    phase_offset: List[int]
 
     stimuli_num: int
-    stimuli_shapes: list[str]
-    stimuli_freqs: list[int]
-    stimuli_position: list[list[int]]
-    stimuli_size: list[list[int]]
+    stimuli_shapes: List[str]
+    stimuli_freqs: List[int]
+    stimuli_position: List[List[int]]
+    stimuli_size: List[List[int]]
 
 ##### handling functions ######
 def require_int(x, name):
