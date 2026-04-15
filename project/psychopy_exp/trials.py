@@ -2,7 +2,7 @@ import numpy as np
 from .targets import Target
 import random
 from psychopy import visual, core, event
-from .utilities import display_message, send_marker, decode_flag
+from .utilities import display_message, send_marker, decode_flag, send_result
 from pylsl import local_clock
 
 class Trial:
@@ -26,7 +26,9 @@ class Trial:
         random.shuffle(self.frequencies)
         # randomize location indices
         random.shuffle(self.locations)
-        print(f"created trial with locations: {self.locations}")
+
+        # print(f"created trial with locations: {self.locations}")
+
         # assign a location to a target and the frequency with the corresponding index to that same target
         for i, target in enumerate(self.targets):
             target.frequency = self.frequencies[i]
@@ -36,11 +38,10 @@ class Trial:
 
         # calculate frames for trial
         self.total_frames = int(self.refresh_rate * self.duration)
-        print(f"created trial with total frames: {self.total_frames}")
 
+        # print(f"created trial with total frames: {self.total_frames}")
     
-    
-    def run_trial(self, min_time, win, trial_num, marker_queue=None, decode_active=None, decision_queue=None):
+    def run_trial(self, min_time, win, trial_num, marker_queue=None, decode_active=None, decision_queue=None, results_queue=None):
 
         # send marker for trial start (includes text)
         if marker_queue:
@@ -52,7 +53,8 @@ class Trial:
         display_message(win, direction_message)
 
         min_frames = int(self.refresh_rate * min_time) # no response possible before this frame is reached
-        print(f"Will begin decoding after {min_time}s from stimulus onset")
+        if decode_active:
+            print(f"Will begin decoding after {min_time}s from stimulus onset")
 
         frameN = 0 # frame counter for iteration
         response = None # response
@@ -122,21 +124,11 @@ class Trial:
             # update window
             win.flip()
 
-            # for key, timestamp in keys:
-            #     # escape condition 
-            #     if key == 'escape':
-            #         win.close()
-            #         core.quit()
+            # escape condition
             for key in keys:
                 if key == 'escape' or key == 'q':
                     win.close()
                     core.quit()
-
-            #     # response condition
-            #     if frameN >= min_frames and response is None:
-            #         response = key
-            #         rt = timestamp
-            #         break 
             
             # end trial if response is recorded
             if decision is not None:
@@ -157,7 +149,7 @@ class Trial:
         print(f"Trial duration: {clock.getTime()}")
         print(f"Number of frames in trial: {frameN}")
         # even on trials with no input, create a result at the end of the trial
-        result["response"] = decision
+        result["response"] = str(decision['decision'])
         result["time_of_response"] = decision_time
         result["direction_to_look"] = self.direction
         for i, target in enumerate(self.targets):
@@ -166,8 +158,18 @@ class Trial:
                 "frequency": target.frequency
             }
 
+        if results_queue is not None:
+            trial_correct = True if self.direction == decision else False
+            result_to_send = {}
+            result_to_send["trial"] = trial_num
+            result_to_send["target_direction"] = self.direction
+            result_to_send["response"] = str(decision['decision'])
+            result_to_send["rt"] = decision_time
+            result_to_send["correct"] = trial_correct
+            send_result(results_queue, result_to_send)
+
         print(f"trial results: {result}")
-        display_message(win, f"Your decision: {decision}\nTold to look at: {self.direction}")
+        display_message(win, f"Your decision: {decision['decision']}\nTold to look at: {self.direction}")
         win.flip()
 
         return result
@@ -197,7 +199,7 @@ class Trial:
         return trial_list
     
     @staticmethod
-    def run_all_trials(trial_list, min_trial_duration, win, marker_queue=None, decode_active=None, trial_pause=5.0, decision_queue=None):
+    def run_all_trials(trial_list, min_trial_duration, win, marker_queue=None, decode_active=None, trial_pause=3.0, decision_queue=None, results_queue=None):
         """
         iterates over list of trials and displays them
 
@@ -223,7 +225,7 @@ class Trial:
             trial.describe_trial()
 
             # run trial and save it to results dictionary
-            trial_results[f"Trial {trial_num}"] = trial.run_trial(min_trial_duration, win, trial_num, marker_queue, decode_active, decision_queue)
+            trial_results[f"Trial {trial_num}"] = trial.run_trial(min_trial_duration, win, trial_num, marker_queue, decode_active, decision_queue, results_queue)
 
             # end of trial
             print(f"End of trial {trial_num}")
@@ -232,6 +234,7 @@ class Trial:
 
             if i < len(trial_list)-1:
                 print("")
+        return trial_results
 
         
 

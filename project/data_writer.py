@@ -3,8 +3,59 @@ from pathlib import Path
 import numpy as np
 import os
 import queue
+from datetime import datetime
+import re
 
-def write_csv(participant_id, save_queue, stop_event, folder="results"):
+def make_run_directory(participant_id, folder="results"):
+    """
+    Create a unique folder with format:
+    YYYY-MM-DD-participantID-iteration
+
+    Iteration increases only for runs by the same participant on the same day
+    """
+    # get directory we are in
+    base_dir = Path(__file__).parent
+
+    # create path to results folder within current directory
+    results_dir = base_dir / folder
+    results_dir.mkdir(exist_ok=True)
+
+    today = datetime.now().strftime("%Y-%m-%d")
+    prefix = f"{today}-{participant_id}-"
+
+    # begin counting amount of times predix shows up in results folder
+    max_iter = 0
+
+    for path in results_dir.iterdir():
+        # print(path)
+        if not path.is_dir():
+            continue
+        
+        # get final component of file path (file name)
+        name = path.name
+
+        # if the file name does not start with the existing prefix defined above, skip iteration
+        if not name.startswith(prefix):
+            continue
+        
+        # match YYYY-MM-DD-participantID-N
+        match = re.fullmatch(
+            rf"{re.escape(today)}-{re.escape(participant_id)}-(\d+)",
+            name
+        )
+        if match:
+            iteration = int(match.group(1))
+            if iteration > max_iter:
+                max_iter = iteration
+        
+    next_iter = max_iter + 1
+    run_dir = results_dir / f"{today}-{participant_id}-{next_iter}"
+    run_dir.mkdir(exist_ok=False)
+
+    return run_dir
+
+
+def write_csv(save_queue, stop_event, run_dir):
     """
     takes chunks of EEG data from a queue and adds it to a csv file for the specified participant
 
@@ -19,12 +70,7 @@ def write_csv(participant_id, save_queue, stop_event, folder="results"):
     folder: str
         name of folder holding results 
     """
-    # TODO: IMPROVE BY CHECKING IF PARTICIPANT ALREADY EXISTS
-    # create path to specified folder, do nothing if already exists
-    base_dir = Path(__file__).parent
-    dir = base_dir / folder / f"{participant_id}"
-    dir.mkdir(exist_ok=True)
-    file = dir / "eeg.csv"
+    file = Path(run_dir) / "eeg.csv"
 
     # create csv header for unicorn EEG
     header = [
@@ -45,13 +91,12 @@ def write_csv(participant_id, save_queue, stop_event, folder="results"):
         print(f"Writing eeg data to file: {file}")
         while not stop_event.is_set():
             chunk, timestamps = save_queue.get()
-            # print(f"got chunk of size {len(chunk)} from save queue")
 
             data = np.column_stack((chunk, timestamps))
             writer.writerows(data)
     return
 
-def write_markers(participant_id, marker_queue, stop_event, folder="results"):
+def write_markers(marker_queue, stop_event, run_dir):
     """
     writes markers to a separate csv file. these markers can later be lined up with data collection
 
@@ -66,13 +111,8 @@ def write_markers(participant_id, marker_queue, stop_event, folder="results"):
     folder: str
         folder where csv file for markers will be stored
     """
-    # establish current directory
-    base_dir = Path(__file__).parent
-    # create path for markers csv file
-    dir = base_dir / folder / f"{participant_id}"
-    dir.mkdir(exist_ok=True)
-    file = dir / "markers.csv"
 
+    file = Path(run_dir) / "markers.csv"
     # csv header
     header = ["timestamp", "event", "trial"]
 
@@ -83,7 +123,7 @@ def write_markers(participant_id, marker_queue, stop_event, folder="results"):
         while not stop_event.is_set():
             # try catch to fetch marker from marker queue
             try:
-                marker = marker_queue.get(timeout=0.2)
+                marker = marker_queue.get()
                 # print(f"Got marker from queue: {marker}")
             except queue.Empty: # wait for marker to arrive
                 continue
@@ -102,9 +142,46 @@ def write_markers(participant_id, marker_queue, stop_event, folder="results"):
             writer.writerow(row)
             # flush f
             f.flush()
+        
+def write_results(results_queue, stop_event, run_dir):
+    file = Path(run_dir) / "results.csv"
+
+    # csv header
+    header = [
+        "trial",
+        "target_direction",
+        "response",
+        "rt",
+        "correct",
+        "timestamp"
+    ]
+
+    with open(file, mode="w", newline="") as f:
+        writer = csv.writer(f)
+        writer.writerow(header)
+
+        print(f"Writing results to file: {file}")
+
+        while not stop_event.is_set():
+            try:
+                result = results_queue.get()
+                print("Received result from psychopy")
+            except queue.Empty:
+                continue
+
+            writer.writerow([
+                result["trial"],
+                result["target_direction"],
+                result["response"],
+                result["rt"],
+                result["correct"],
+                result["timestamp"]
+            ])
+            f.flush()
 
 
 
 
 
-# write_markers(2121, False, False, folder="results")
+
+

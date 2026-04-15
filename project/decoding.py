@@ -95,19 +95,33 @@ def max_corr(X,Y):
 
 
 def cca(eeg, fs, frequencies=[12, 6], n_harmonics=2):
-    # n_samples, n_channels = eeg.shape
+    n_samples, n_channels = eeg.shape
     
-    # # create empty array of scores (one for each frequency)
-    # scores = np.zeros(len(frequencies))
-    # frequencies = np.asarray(frequencies)
+    # create empty array of scores (one for each frequency)
+    scores = np.zeros(len(frequencies))
+    frequencies = np.asarray(frequencies)
 
-    # # for each frequency, create a set of reference signals
-    # for i, freq in enumerate(frequencies):
-    #     # calculate reference signal
-    #     Y = create_reference_sinusoids(n_samples, fs, freq, n_harmonics)
-        
+    # for each frequency, create a set of reference signals
+    for i, freq in enumerate(frequencies):
+        # calculate reference signal
+        Y = create_reference_sinusoids(n_samples, fs, freq, n_harmonics)
+        # get maximum correlation between EEG and reference
+        scores[i] = max_corr(eeg, Y) 
+    
+    # get indices for sorted scores and sort scores & frequencies
+    idx = np.argsort(scores)[::-1]
+    scores_sorted = scores[idx]
+    freqs_sorted = frequencies[idx]
 
-    # ----dummy algorithm
+    # get index of predicted frequencies with corresponds to frequency of interest
+    pred_freq = freqs_sorted[0]
+    margin = scores_sorted[0] - scores_sorted[1]
+
+    # return pred_freq, scores_sorted, freqs_sorted, margin
+
+
+
+    # # ----dummy algorithm
     decision = np.random.choice(["left", "right"])
 
 
@@ -158,9 +172,10 @@ def decode(buffer, decisions_queue, fs, stop_event, decode_active, window_length
         # get just EEG channels of data
         data = buffer.get_last(window_samples)
         eeg = data[:, :8]
+        print(eeg.shape)
 
-        decision = cca(data, fs)
-        print(f"Decision: {decision}")
+        decision = cca(eeg, fs)
+        # print(f"Decision: {decision}")
 
         if decision == last_decision:
             agree_count += 1

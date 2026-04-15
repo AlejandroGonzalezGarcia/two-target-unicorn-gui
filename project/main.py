@@ -45,6 +45,10 @@ def main():
     # define multiprocess queue for data to be transferred between processes
     plot_queue = None
 
+    # create path to store results
+    run_dir = data_writer.make_run_directory(config.participant.participant_id)
+    print(f"Storing data in {run_dir}")
+
     # create processes and append to plotting process list if arguments are passed
     if args.plot:
         plot_queue = mp.Queue(maxsize=20) # define queue only if arguments are passed
@@ -81,22 +85,28 @@ def main():
     # thread for writing to csv (always opens)
     save_t = threading.Thread(
         target=data_writer.write_csv,
-        args=(config.participant.participant_id, save_queue, stop_event),
+        args=(
+              save_queue, 
+              stop_event,
+              run_dir),
         daemon=True,
         name="write to csv"
     )
     threads.append(save_t)
 
-    # thread for marker (only active if we are running a stimulus)
     if args.psychopy:
         decision_queue = None
         decode_active = None
+        results_queue = None
         # create queue for markers
         marker_queue = queue.Queue(maxsize=200)
         # define thread
         markers_t = threading.Thread(
             target=data_writer.write_markers,
-            args=(config.participant.participant_id, marker_queue, stop_event),
+            args=(
+                  marker_queue, 
+                  stop_event,
+                  run_dir),
             daemon=True,
             name="write markers to csv"
         )
@@ -117,6 +127,21 @@ def main():
             )
             print("Created thread for decisions")
             threads.append(decision_t)
+            # create queue for results
+            results_queue = queue.Queue(maxsize=10)
+            # thread for results
+            results_t = threading.Thread(
+                target=data_writer.write_results,
+                args=(
+                    results_queue,
+                    stop_event,
+                    run_dir
+                ),
+                daemon=True,
+                name="store results from psychopy"
+            )
+            print("Created thread for results")
+            threads.append(results_t)
 
     # -----handle thread stopping
     def handle_sigint(sig, name): # function to handle Ctrl + C
@@ -130,13 +155,17 @@ def main():
 
     # ----experiment
     if args.psychopy:
+        psychopy_params = config.psychopy
         try:
             run_experiment(
-                config.participant.participant_id, 
                 stop_event=stop_event, 
                 marker_queue=marker_queue, 
                 decode_active=decode_active,
-                decision_queue=decision_queue
+                decision_queue=decision_queue,
+                psychopy_params=psychopy_params,
+                participant_id=config.participant.participant_id,
+                run_dir=run_dir,
+                results_queue=results_queue
                 )
         except KeyboardInterrupt:
             stop_event.set()

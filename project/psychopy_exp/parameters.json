@@ -1,22 +1,25 @@
 {
+    "participant":{
+        "participant_id": "dummy"
+    },
     "monitor": {
         "refresh_rate": 60,
         "resolution": [2240, 1260],
         "window_size": [1200, 800],
-        "fullscr": true,
+        "fullscr": false,
         "units": "pix"
     },
     "ssvep": {
-        "trial_num": 10,
+        "num_trials": 10,
         "trial_duration": 20.0,
         "min_trial_duration": 1.0,
         "waveform": "square",
         "phase_offset": [0,0]
     },
     "stimulus": {
-        "stimuli_num": 1,
+        "num_stimuli": 1,
         "stimuli_shapes": ["circle"],
-        "stimuli_frequencies": [12],
+        "stimuli_frequencies": [15],
         "stimuli_position": [[0,0]],
         "stimuli_size": [100]
     }

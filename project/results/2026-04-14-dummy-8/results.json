@@ -1,0 +1,122 @@
+{
+    "Trial 1": {
+        "response": "left",
+        "time_of_response": 1.966596333310008,
+        "direction_to_look": "centre",
+        "circle": {
+            "position": [
+                0,
+                0
+            ],
+            "frequency": 15
+        }
+    },
+    "Trial 2": {
+        "response": "left",
+        "time_of_response": 1.2498427083482966,
+        "direction_to_look": "centre",
+        "circle": {
+            "position": [
+                0,
+                0
+            ],
+            "frequency": 15
+        }
+    },
+    "Trial 3": {
+        "response": "left",
+        "time_of_response": 1.2498261665459722,
+        "direction_to_look": "centre",
+        "circle": {
+            "position": [
+                0,
+                0
+            ],
+            "frequency": 15
+        }
+    },
+    "Trial 4": {
+        "response": "right",
+        "time_of_response": 1.7665874166414142,
+        "direction_to_look": "centre",
+        "circle": {
+            "position": [
+                0,
+                0
+            ],
+            "frequency": 15
+        }
+    },
+    "Trial 5": {
+        "response": "right",
+        "time_of_response": 1.4330658332910389,
+        "direction_to_look": "centre",
+        "circle": {
+            "position": [
+                0,
+                0
+            ],
+            "frequency": 15
+        }
+    },
+    "Trial 6": {
+        "response": "right",
+        "time_of_response": 1.4497007083846256,
+        "direction_to_look": "centre",
+        "circle": {
+            "position": [
+                0,
+                0
+            ],
+            "frequency": 15
+        }
+    },
+    "Trial 7": {
+        "response": "right",
+        "time_of_response": 1.6652575416956097,
+        "direction_to_look": "centre",
+        "circle": {
+            "position": [
+                0,
+                0
+            ],
+            "frequency": 15
+        }
+    },
+    "Trial 8": {
+        "response": "left",
+        "time_of_response": 2.2830657915910706,
+        "direction_to_look": "centre",
+        "circle": {
+            "position": [
+                0,
+                0
+            ],
+            "frequency": 15
+        }
+    },
+    "Trial 9": {
+        "response": "left",
+        "time_of_response": 1.6499362499453127,
+        "direction_to_look": "centre",
+        "circle": {
+            "position": [
+                0,
+                0
+            ],
+            "frequency": 15
+        }
+    },
+    "Trial 10": {
+        "response": "right",
+        "time_of_response": 1.566549125011079,
+        "direction_to_look": "centre",
+        "circle": {
+            "position": [
+                0,
+                0
+            ],
+            "frequency": 15
+        }
+    }
+}

@@ -1,0 +1,13 @@
+timestamp,event,trial
+634247.311978,trial start,1
+634249.353066625,stimulus onset,1
+634250.352997333,decode start,1
+634252.1697205,decode end,1
+634252.169778666,trial end,1
+634257.203657375,trial start,2
+634259.2365205,stimulus onset,2
+634260.236466458,decode start,2
+634261.202927208,decode end,2
+634261.202934916,trial end,2
+634266.2375785,trial start,3
+634268.269943875,stimulus onset,3

@@ -36,6 +36,13 @@ def save_results(participant_id, data, folder="results"):
         json.dump(data, f, indent=4)
         print(f"Saved experiment responses to {file}")
 
+def save_to_project(results, run_dir):
+    file = Path(run_dir) / "results.json"
+
+    with open(file, "w") as f:
+        json.dump(results, f, indent=4)
+        print(f"Saved psychopy results to {file}")
+
 
 def send_marker(marker_queue, event, trial="None"):
     """"
@@ -61,6 +68,15 @@ def send_marker(marker_queue, event, trial="None"):
 
     marker_queue.put(marker)
     print(f"Sending marker: {marker['event']}")
+
+def send_result(results_queue, trial_result):
+    if results_queue is None:
+        return
+    
+    result = trial_result
+    result["timestamp"] = local_clock()
+    results_queue.put(result)
+    print(f"Sending result: {result}")
 
 def decode_flag(decode_active, status):
     if status not in ["start", "stop"]:

@@ -5,27 +5,34 @@ from dataclasses import dataclass
 from typing import List
 
 ###########---PROCESSES PARAMETERS AND HANDLES ANY ERRORS
+@dataclass
+class ParticipantConfig:
+    participant_id: str
 
-##### define config Class #####
-@dataclass(frozen=True)
-class Config:
-    refresh_hz: int
+@dataclass
+class MonitorConfig:
+    refresh_rate: int
     resolution: List[int]
     window_size: List[int]
     fullscr: bool
     units: str
 
+@dataclass
+class SSVEPConfig:
     trial_duration: float
-    trial_num: int
+    num_trials: int
     min_trial_duration: float
     waveform: str
     phase_offset: List[int]
 
-    stimuli_num: int
+@dataclass
+class StimulusConfig:
+    num_stimuli: int
     stimuli_shapes: List[str]
-    stimuli_freqs: List[int]
+    stimuli_frequencies: List[int]
     stimuli_position: List[List[int]]
     stimuli_size: List[List[int]]
+
 
 ##### handling functions ######
 def require_int(x, name):
@@ -68,6 +75,77 @@ def require_array_of_strings(x, name):
     for i in range(len(x)-1):
         if not isinstance(x[i], str):
             raise TypeError(f"{name} must be contain strings. index {i} is {x[i]}")
+
+##### define config Class #####
+@dataclass
+class Config:
+    participant: ParticipantConfig
+    monitor: MonitorConfig
+    ssvep: SSVEPConfig
+    stimulus: StimulusConfig
+
+    def validate(self):
+        #----PARTICIPANT VALIDATION----
+        # value validation
+        if len(self.participant.participant_id) == 0:
+            raise ValueError("participant id must not be empty")
+        
+        # type validation
+        require_string(self.participant.participant_id, "participant id")
+
+        # ----PSYCHOPY MONITOR VALIDATION----
+        # VALUE VALIDATION
+        if len(self.monitor.resolution) != 2:
+            raise ValueError("monitor resolution must be an array of length 2")
+        if len(self.monitor.window_size) != 2:
+            raise ValueError("window size must be an array of length 2")
+        if (self.monitor.units != "pix" and self.monitor.units != "deg"):
+            raise ValueError("units must be either 'pix' (pixels) or 'deg' (degrees)")
+
+        # TYPE VALIDATION
+        require_int(self.monitor.refresh_rate, "refresh rate")
+        require_array_of_ints(self.monitor.resolution, "resolution")
+        require_array_of_ints(self.monitor.window_size, "window size")
+        require_bool(self.monitor.fullscr, "fullscreen")
+        require_string(self.monitor.units, "units")
+
+        # ----PSYCHOPY SSVEP VALIDATION----
+        # VALUE VALIDATION
+        if (self.ssvep.waveform != "square" and self.ssvep.waveform != "sine"):
+            raise ValueError("waveform must be either 'square' or 'sine'")
+        
+        # TYPE VALIDATION
+        require_int(self.ssvep.num_trials, "number of trials")
+        require_num(self.ssvep.trial_duration, "trial duration")
+        require_num(self.ssvep.min_trial_duration, "minimum trial duration")
+        require_array_of_ints(self.ssvep.phase_offset, "phase offset")
+        require_string(self.ssvep.waveform, "waveform")
+
+        # ----PSYCHOPY STIMULUS VALIDATION----
+        # VALUE VALIDATION
+        if not (self.stimulus.num_stimuli == len(self.stimulus.stimuli_shapes) == len(self.stimulus.stimuli_frequencies)
+                == len(self.stimulus.stimuli_size)):
+            raise ValueError("stimuli number must be equal to the length of arrays for shapes, frequencies, position and size")
+        
+        # ensure refresh rates are intiger divisors of refresh rate for square waveform
+        if self.ssvep.waveform == "square":
+            for stim_freq in self.stimulus.stimuli_frequencies:
+                if self.monitor.refresh_rate % stim_freq != 0:
+                    raise ValueError(f"for square waveform, stimulus frequencies must be integer divisors of refresh rate.\
+                                     \nmonitor refresh rate: {self.monitor.refresh_rate}\
+                                     \nfrequency that raised error: {stim_freq}")
+
+                # for each frequency, ensure that the number of frames per cycle is even for equal on/off frames
+                if (self.monitor.refresh_rate / stim_freq) % 2 != 0:
+                    raise ValueError(f"for square waveform, frames per period must be an even number\
+                                     \nfrequency that caused error: {stim_freq}\
+                                     \n{self.monitor.refresh_rate} / {stim_freq} = {float(self.monitor.refresh_rate / stim_freq)}")
+        
+        # TYPE VALIDATION
+        require_int(self.stimulus.num_stimuli, "number of stimuli")
+        require_array_of_strings(self.stimulus.stimuli_shapes, "stimuli shapes")
+        require_array_of_nums(self.stimulus.stimuli_frequencies, "stimuli frequencies")
+
     
 def build_config(params_name='parameters') -> Config:
     # directory where current file lives
@@ -86,71 +164,14 @@ def build_config(params_name='parameters') -> Config:
     except json.JSONDecodeError:
         print("Failed to decode parameters JSON from file")
 
-
-
-    monitor_params, ssvep_params, stimulus_params = params["monitor"], params["ssvep"], params["stimulus"]
-
-    ##### handle monitor parameters ####
-    require_int(monitor_params["refresh_rate"], "refresh rate")
-    require_array_of_ints(monitor_params["resolution"], "resolution")
-    require_array_of_ints(monitor_params["window_size"], "window size") 
-    require_bool(monitor_params["fullscr"], "fullscreen")
-    require_string(monitor_params["units"], "units")
-
-    # ensure resolution is an array of length 2
-    if len(monitor_params["resolution"]) != 2:
-        raise ValueError("Monitor resolution must be an array of length 2")
-
-    # ensure window size is an array of length 2
-    if len(monitor_params["window_size"]) != 2:
-        raise ValueError("window size must be an array of length 2")
-
-    # make sure units are either "pix" or "pix" or "deg"
-    if (monitor_params["units"] != "pix" and monitor_params["units"] != "deg"):
-        raise ValueError("units must be either 'pix' or 'deg'")
-
-
-    ##### handle ssvep parameters ####
-    require_num(ssvep_params["trial_duration"], "trial duration")
-    require_array_of_ints(ssvep_params["phase_offset"], "phase offset")
-    require_string(ssvep_params["waveform"], "waveform")
-    require_num(ssvep_params["min_trial_duration"], "minimum trial duration")
-
-    # make sure waveform is square or sinusoid ***WE CAN ONLY HANDLE SQUARE RIGHT NOW***
-    if (ssvep_params["waveform"] != "square" and ssvep_params["waveform"] != "sine"):
-        raise ValueError("waveform must be either 'square' or 'sine'")
-
-    ##### stimulus parameters #####
-    require_int(stimulus_params["stimuli_num"], "stimuli numbers")
-    require_array_of_strings(stimulus_params["stimuli_shapes"], "stimuli shapes")
-    require_array_of_ints(stimulus_params["stimuli_frequencies"], "stimuli frequencies")
-
-    # make sure size of shape, frequency, position, and size arrays are all the same and equal to stimuli number
-    if not (stimulus_params["stimuli_num"] == len(stimulus_params["stimuli_shapes"]) == len(stimulus_params["stimuli_frequencies"])
-            == len(stimulus_params["stimuli_position"]) == len(stimulus_params["stimuli_size"])):
-        raise ValueError("Stimuli number must equal the dimensions of arrays for shapes, frequencies, position, and size")
-
-    # make sure frequencies are frame-locked
-    for stim_freq in stimulus_params["stimuli_frequencies"]:
-        if monitor_params["refresh_rate"] % stim_freq != 0:
-            raise ValueError(f"all stimulus frequencies must be integer divisors of refresh rate.\
-                             \nmonitor refresh rate: {monitor_params['refresh_rate']}\
-                             \nfrequency that raised error: {stim_freq}")
-
-    return Config( 
-        refresh_hz=monitor_params["refresh_rate"],
-        resolution=monitor_params["resolution"],
-        window_size=monitor_params["window_size"],
-        fullscr=monitor_params["fullscr"],
-        units=monitor_params["units"],
-        trial_duration=ssvep_params["trial_duration"],
-        phase_offset=ssvep_params["phase_offset"],
-        waveform=ssvep_params["waveform"],
-        min_trial_duration=ssvep_params["min_trial_duration"],
-        stimuli_num=stimulus_params["stimuli_num"],
-        stimuli_shapes=stimulus_params["stimuli_shapes"],
-        stimuli_freqs=stimulus_params["stimuli_frequencies"],
-        stimuli_position=stimulus_params["stimuli_position"],
-        stimuli_size=stimulus_params["stimuli_size"],
-        trial_num=ssvep_params["trial_num"]
+    config = Config(
+        participant=ParticipantConfig(**params['participant']),
+        monitor=MonitorConfig(**params['monitor']),
+        ssvep=SSVEPConfig(**params['ssvep']),
+        stimulus=StimulusConfig(**params['stimulus']),
     )
+    
+    config.validate()
+    return config
+
+
