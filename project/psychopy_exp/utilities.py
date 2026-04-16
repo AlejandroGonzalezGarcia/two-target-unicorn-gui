@@ -4,7 +4,7 @@ from pathlib import Path
 import json
 from pylsl import local_clock
 
-def define_mon(resolution, distance=57.0, width=52.0):
+def define_mon(resolution, distance=57.0, width=60.0):
     mon = monitors.Monitor("myMonitor")
     mon.setWidth(width)
     mon.setDistance(distance)

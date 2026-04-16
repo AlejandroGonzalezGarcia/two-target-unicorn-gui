@@ -33,6 +33,7 @@ def run_experiment(stop_event=None,
     if params.monitor.fullscr == True:
         win = visual.Window(
             fullscr=True,
+            monitor=mon,
             units=params.monitor.units,
             color="grey",
             waitBlanking=True
