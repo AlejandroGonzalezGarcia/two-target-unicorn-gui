@@ -150,7 +150,9 @@ def write_results(results_queue, stop_event, run_dir):
     header = [
         "trial",
         "target_direction",
-        "response",
+        "target_frequency",
+        "response_direction",
+        "response_frequency",
         "rt",
         "correct",
         "timestamp"
@@ -165,14 +167,16 @@ def write_results(results_queue, stop_event, run_dir):
         while not stop_event.is_set():
             try:
                 result = results_queue.get()
-                print("Received result from psychopy")
+                print("Received result from Psychopy")
             except queue.Empty:
                 continue
 
             writer.writerow([
                 result["trial"],
                 result["target_direction"],
+                result["target_frequency"],
                 result["response"],
+                result["response_frequency"],
                 result["rt"],
                 result["correct"],
                 result["timestamp"]

@@ -10,6 +10,20 @@ def display_message(win, text, display_duration=2.0, location=(0,0), size=50.0):
     win.flip()
     core.wait(display_duration)
 
+def create_fixation(win, targets, direction_to_look, location=[0,0]):
+        # get location of fixation
+        if len(targets) > 1:
+            # take position of target on side of screen told to look at
+            for target in targets:
+                if direction_to_look == "left" and target.position[0] < 0: # direction to look left and target also on left
+                    location = target.position
+                elif direction_to_look == "right" and target.position[0] > 0: # direction to look right and target on right
+                    location = target.position
+            print(f"location of fixation: {location}")
+
+        return visual.TextStim(win, text='+', color='red', height=20, pos=location)   
+
+
 def save_results(participant_id, data, folder="results"):
     """
     saves experiment results
@@ -76,7 +90,7 @@ def send_result(results_queue, trial_result):
     result = trial_result
     result["timestamp"] = local_clock()
     results_queue.put(result)
-    print(f"Sending result: {result}")
+    print(f"Sending result from Psychopy")
 
 def decode_flag(decode_active, status):
     if status not in ["start", "stop"]:

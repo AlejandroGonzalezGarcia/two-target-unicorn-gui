@@ -38,22 +38,21 @@ def max_corr(X,Y):
     Y: (n_samples, variables)
         multivarate dataset 2 (reference signals - sinusoids)
     """
-
     # ridge for regularization (look more into this)
     ridge = 1e-2
 
     # demean
     X = X - X.mean(axis = 0)
-    Y = Y.mean(axis = 0)
+    Y = Y - Y.mean(axis = 0)
 
     # number of samples
     n = X.shape[0]
 
     # calculate covariance matrices
-    Sxx = X.T @ X (n-1)
-    Syy = Y.T @ Y (n-1)
-    Sxy = X.T @ Y (n-1)
-    Syx = Y.T @ X (n-1)
+    Sxx = X.T @ X / (n-1)
+    Syy = Y.T @ Y / (n-1)
+    Sxy = X.T @ Y / (n-1)
+    Syx = Y.T @ X / (n-1)
 
     # regularize matrices to avoid singularity
     Sxx = Sxx + ridge * np.eye(Sxx.shape[0])
@@ -76,10 +75,10 @@ def max_corr(X,Y):
     eigvals = np.maximum(eigvals, 0)
 
     # get size of relevant eigenvalues
-    k = min(X.shape[1]. Y.shape[1])
+    k = min(X.shape[1], Y.shape[1])
 
     # organize eigenvalues and eigenvectors in descending order
-    idx = np.argsort(eigvals)[::1]
+    idx = np.argsort(eigvals)[::-1]
 
     eigvals = eigvals[idx]
     eigvals = eigvals[:k]
@@ -89,12 +88,11 @@ def max_corr(X,Y):
 
     # get correlation
     rho = np.sqrt(eigvals)
+    rho = rho[0] # get maximum correlation
 
     return rho
 
-
-
-def cca(eeg, fs, frequencies=[12, 6], n_harmonics=2):
+def cca(eeg, fs, frequencies, n_harmonics=2):
     n_samples, n_channels = eeg.shape
     
     # create empty array of scores (one for each frequency)
@@ -119,15 +117,13 @@ def cca(eeg, fs, frequencies=[12, 6], n_harmonics=2):
 
     # return pred_freq, scores_sorted, freqs_sorted, margin
 
-
-
     # # ----dummy algorithm
-    decision = np.random.choice(["left", "right"])
+    # decision = np.random.choice(["left", "right"])
+    # decision = np.random.choice(frequencies)
 
+    return pred_freq, scores_sorted, freqs_sorted, margin
 
-    return decision
-
-def decode(buffer, decisions_queue, fs, stop_event, decode_active, window_length=1, algo=cca):
+def decode(buffer, decisions_queue, fs, stop_event, decode_active, frequencies, window_length=1, algo=cca):
     """
     - reads most recent window_length seconds from circular buffer
     - ensures enough data exists
@@ -148,19 +144,20 @@ def decode(buffer, decisions_queue, fs, stop_event, decode_active, window_length
         algorithm to be used (defined in this same script)
     """
 
-    # print("Decoding...")
     window_samples = window_length * fs # number of samples in decoding window
 
     last_decision = None
     agree_count = 0
     decision_sent = False
-
+    decode_start = False
     while not stop_event.is_set():
         if buffer.filled < window_samples:
+            time.sleep(0.01)
             continue
         
         # if state of decoding is inactive, skip iterations
         if not decode_active.is_set():
+            decode_start = False
             # reset state when decoding is inactive
             last_decision = None
             agree_count = 0 # 3 agreed decisions in a row = decision
@@ -168,37 +165,39 @@ def decode(buffer, decisions_queue, fs, stop_event, decode_active, window_length
             start_time = time.perf_counter() # initiate start time
             time.sleep(0.01)
             continue
-        
+
         # get just EEG channels of data
         data = buffer.get_last(window_samples)
         eeg = data[:, :8]
-        print(eeg.shape)
+        # print(eeg.shape)
 
-        decision = cca(eeg, fs)
+        decision, scores_sorted, freqs_sorted, margin = algo(eeg, fs, frequencies)
+        print(margin, decision)
         # print(f"Decision: {decision}")
 
-        if decision == last_decision:
-            agree_count += 1
-            # print("Decision agreed with previous decision")
-        else:
-            last_decision = decision
-            agree_count = 1
-            # print("Resetting agreement count")
-    
-        if agree_count >= 3 and not decision_sent:
-            decisions_queue.put({
-                "decision": decision
-            })
-            print(f"Sent decision to queue: {decision}")
-            decision_sent = True
+        # TODO: TRY TO IMPLEMENT A WAY OF OPTIMIZING MARGIN
+        if margin > 0.05: # only if answer is reasonably ahead
+            if decision == last_decision:
+                agree_count += 1
+                # print("Decision agreed with previous decision")
+            else:
+                last_decision = decision
+                agree_count = 1
+                # print("Resetting agreement count")
+        
+            if agree_count >= 5 and not decision_sent:
+                decisions_queue.put({
+                    "decision": decision
+                })
+                print(f"Sent decision to queue: {decision} Hz")
+                decision_sent = True
+        else: # reset decision if we have a weak decision
+            last_decision = None
+            agree_count = 0
         # record end of decision
         end_time = time.perf_counter()
         elapsed_time = end_time - start_time
-        print(f"Time since last decode: {elapsed_time}")
+        # print(f"Time since last decode: {elapsed_time}")
         time.sleep(0.1)
         
     return
-
-
-# --- test
-# cca([1], 2)

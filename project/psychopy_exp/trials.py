@@ -2,7 +2,7 @@ import numpy as np
 from .targets import Target
 import random
 from psychopy import visual, core, event
-from .utilities import display_message, send_marker, decode_flag, send_result
+from .utilities import display_message, send_marker, decode_flag, send_result, create_fixation
 from pylsl import local_clock
 
 class Trial:
@@ -14,6 +14,14 @@ class Trial:
         self.locations = locations.copy()
         self.refresh_rate = refresh_rate
         self.duration = duration
+
+        # self.target_to_look = None # target corresponding to position user is told to look at
+        self.target_chosen = None
+        self.direction_chosen = None
+        self.target_to_look_at = None
+        self.trial_correct = None
+        
+        self.fixation = None
 
         # handle case for one or more targets
         if len(self.targets) == 1:
@@ -31,14 +39,17 @@ class Trial:
 
         # assign a location to a target and the frequency with the corresponding index to that same target
         for i, target in enumerate(self.targets):
-            target.frequency = self.frequencies[i]
+            target.frequency = self.frequencies[i] 
             target.position = self.locations[i]
             target.frames_per_cycle = self.refresh_rate // target.frequency
             target.update_position()
 
+            # print(f"target: {target.shape} at location: {target.position} ({target.direction}) flickering at frequency: {target.frequency}")
+
         # calculate frames for trial
         self.total_frames = int(self.refresh_rate * self.duration)
 
+        # def create_fixation(win, targets, direction_to_look, location=[0,0])
         # print(f"created trial with total frames: {self.total_frames}")
     
     def run_trial(self, min_time, win, trial_num, marker_queue=None, decode_active=None, decision_queue=None, results_queue=None):
@@ -62,6 +73,12 @@ class Trial:
 
         event.clearEvents() # clear events
 
+        # fixation
+        self.fixation = create_fixation(win, self.targets, self.direction)
+        self.fixation.draw()
+        win.flip()
+        core.wait(1.0)
+
         # start clock and reset it before stimulus onset
         clock = core.Clock()
         clock.reset()
@@ -73,15 +90,13 @@ class Trial:
         onset_marker = False
         decode_started = False
         while frameN < self.total_frames:
-            # keys = event.getKeys(
-            #     keyList=['left','right','escape'],
-            #     timeStamped=clock
-            # ) # record key presses
-
             # exit condition
             keys = event.getKeys(
                 keyList=['escape', 'q']
             )
+
+            # draw fixation
+            self.fixation.draw()
 
             # draw target 
             for target in self.targets:
@@ -115,8 +130,8 @@ class Trial:
                 # declare decision message
                 if decision_queue is not None:
                     try:
-                        decision = decision_queue.get_nowait()
-                        print(f"Received decision: {decision['decision']}")
+                        decision = decision_queue.get_nowait() # receives selected frequency from decoding algorithm
+                        print(f"Received decision: {decision['decision']} Hz")
                         decision_time = clock.getTime()
                     except:   
                         decision = None
@@ -146,10 +161,30 @@ class Trial:
                 send_marker(marker_queue,"decode end", trial_num)
             send_marker(marker_queue, "trial end", trial_num)
 
+        # map decision to location and determine whether correct or not
+        if decision is not None:
+            for target in self.targets:
+                if target.frequency == decision['decision']: # flickering frequency equals frequency selected by algorithm
+                    # assign chosen target based on frequency
+                    print(f"Target selected: {target.shape} at position: {target.position} ({target.direction}) flickering at: {target.frequency} Hz")
+                    self.target_chosen = target
+                    if self.target_chosen.position[0] > 0: # case where x coordinates of chosen are on the right half of screen
+                        self.direction_chosen = "right"
+                    else: # case where x coordinates of chosen target are on left hand of the screen
+                        self.direction_chosen = "left"
+                # if target direction is equal to direction told to look at in the trial
+                if target.direction == self.direction:
+                    self.target_to_look_at = target
+                    print(f"Target to look at: {target.shape} at position: {target.position} ({target.direction}) flickering at: {target.frequency} Hz")
+
+        self.trial_correct = True if self.direction == self.direction_chosen else False
+
+        print(f"Trial correct: {self.trial_correct}")
+
         print(f"Trial duration: {clock.getTime()}")
         print(f"Number of frames in trial: {frameN}")
         # even on trials with no input, create a result at the end of the trial
-        result["response"] = str(decision['decision'])
+        result["response"] = self.direction_chosen
         result["time_of_response"] = decision_time
         result["direction_to_look"] = self.direction
         for i, target in enumerate(self.targets):
@@ -159,20 +194,23 @@ class Trial:
             }
 
         if results_queue is not None:
-            trial_correct = True if self.direction == decision else False
             result_to_send = {}
             result_to_send["trial"] = trial_num
             result_to_send["target_direction"] = self.direction
-            result_to_send["response"] = str(decision['decision'])
+            result_to_send["target_frequency"] = self.target_to_look_at.frequency
+            result_to_send["response"] = self.direction_chosen
+            result_to_send["response_frequency"] = self.target_chosen.frequency
             result_to_send["rt"] = decision_time
-            result_to_send["correct"] = trial_correct
+            result_to_send["correct"] = self.trial_correct
             send_result(results_queue, result_to_send)
 
-        print(f"trial results: {result}")
-        display_message(win, f"Your decision: {decision['decision']}\nTold to look at: {self.direction}")
+        # print(f"trial results: {result}")
+
+        display_message(win, f"Your decision: {self.direction_chosen}\nTold to look at: {self.direction}")
         win.flip()
 
-        return result
+        return result 
+
 
     @staticmethod
     def create_trials(num_trials, trial_duration, shapes, sizes, freqs, positions, refresh_hz, win):
@@ -187,12 +225,10 @@ class Trial:
         # initialize trial list
         trial_list = []
         for _ in range(num_trials):
-            # print("Creating trial")
             # initialize target list
             targets = []
             # create targets according to parameters
             for i, shape in enumerate(shapes):
-                # print(f"Shape: {shape}")
                 targets.append(Target(shape, sizes[i], win))
             # append trial to trial list
             trial_list.append(Trial(targets, freqs, positions, refresh_hz, trial_duration))
@@ -221,14 +257,14 @@ class Trial:
         for i, trial in enumerate(trial_list):
             trial_num = i + 1
             # trial intro
-            print(f"Starting trial {trial_num}")
+            print(f"==== Starting trial {trial_num} ====\n")
             trial.describe_trial()
 
             # run trial and save it to results dictionary
             trial_results[f"Trial {trial_num}"] = trial.run_trial(min_trial_duration, win, trial_num, marker_queue, decode_active, decision_queue, results_queue)
 
             # end of trial
-            print(f"End of trial {trial_num}")
+            print(f"\n==== End of trial {trial_num} ====")
 
             core.wait(trial_pause)
 
@@ -245,6 +281,7 @@ class Trial:
 position: {target.position}\nframes per cycle: {target.frames_per_cycle}"
             if i < len(self.targets)-1:
                 description += "\n"
+        description += "\n"
 
         print(description)
 

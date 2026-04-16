@@ -8,6 +8,7 @@ class Target:
         self.size = size
         self.win = win
         self.position = position
+        self.direction = "centre" # default
         # self.refresh_rate = refresh_rate
         
         if self.shape == "square":
@@ -62,6 +63,10 @@ class Target:
                 pos=self.position,
                 fillColor="white"
             )
+        if self.position[0] > 0:
+            self.direction = "right"
+        elif self.position[0] < 0:
+            self.direction = "left"
 
     def draw_target(self):
         self.stim.draw()

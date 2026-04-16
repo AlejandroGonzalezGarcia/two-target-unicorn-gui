@@ -121,7 +121,12 @@ def main():
             # thread for decisions
             decision_t = threading.Thread(
                 target=decoding.decode,
-                args=(buf, decision_queue, fs, stop_event, decode_active),
+                args=(buf, 
+                      decision_queue, 
+                      fs, 
+                      stop_event, 
+                      decode_active, 
+                      config.psychopy.stimulus.stimuli_frequencies),
                 daemon=True,
                 name="decode eeg data"
             )

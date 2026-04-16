@@ -3,6 +3,7 @@ import numpy as np
 import matplotlib.pyplot as plt
 from scipy import signal
 from buffer import CircularBuffer
+import queue
 
 def start_realtime_plotting(plot_queue, fs, plot_duration=1.0, n_channels=8, update_interval=0.05):
     """
@@ -23,19 +24,26 @@ def start_realtime_plotting(plot_queue, fs, plot_duration=1.0, n_channels=8, upd
     # TODO: PLOT ONLY DESIRED CHANNELS
 
     window_samples = int(plot_duration * fs)
+
+    # give plotting buffer a margin beyond displayed window
+    buffer_capacity = max(window_samples * 2, window_samples + 1)
     try:
-        buf = CircularBuffer(500, 16) # define buffer for plotting
+        buf = CircularBuffer(buffer_capacity, 16) # define buffer for plotting
     except Exception as e:
         print(f"Error creating plotting buffer {e}")
+        return
+    
 
     plt.ion() # real time
-
     # create one plot for each channel
     fig, axes = plt.subplots(n_channels, 1, figsize=(12,10), sharex=True)
 
+    # ensure axes is always indexable even for q channel
+    if n_channels == 1:
+        axes = [axes]
+
     # x = np.arange(window_samples) # time array
     x = np.linspace(0, plot_duration, window_samples)
-
     lines = [] # store EEG signals
  
     # define plot properties
@@ -49,42 +57,68 @@ def start_realtime_plotting(plot_queue, fs, plot_duration=1.0, n_channels=8, upd
     axes[0].set_title("Amplitude")
 
     plt.tight_layout()
-    plt.show()
-    print("Started real-time plotting")
-    last_draw = 0.0
-    try: 
-        while True:
-            # retrieve chunk from queue
-            chunk, timestamp = plot_queue.get()
+    plt.show(block=False)
 
+    print("Started real-time plotting")
+
+    last_draw = time.perf_counter()
+    running = True
+    try: 
+        while running:
+            # get chunk
+            chunk, timestamps = plot_queue.get()
+
+            # append chunk to buffer
+            buf.append(chunk, timestamps)
             if chunk is None:
                 break
-            buf.append(chunk, timestamp)
-            data = buf.get_last(window_samples)
-
-            # in case buffer does not have enough samples yet, skip iterations until we have enough
-            if data.shape[0] < window_samples:
-                plt.pause(update_interval)
-                continue
-
-            # plot EEG channels only
-            for i in range(n_channels):
-                lines[i].set_ydata(data[:,i])
-            # print(f" average: {[float(np.mean(data[:,i])) for i in range(n_channels)]}")
             
-            # redraw
-            now = time.time()
+            # data = buf.get_last(window_samples)
+
+            # only redraw at refresh rate
+            now = time.perf_counter()
             if now - last_draw >= update_interval:
-                fig.canvas.draw()
-                fig.canvas.flush_events()
-                last_draw = now
+                data = buf.get_last(window_samples)
+
+                if data.shape[0] >= window_samples:
+                    eeg = data[:, :n_channels]
+
+                    for i in range(n_channels):
+                        lines[i].set_ydata[eeg[:, i]]
+                    
+                    fig.canvas.draw_idle()
+                    fig.canvas.flush_events()
     except Exception as e:
-        print(f"Failed to plot {e}")
+        print(f"Failed to plot: {e}")
     
     finally:
         plt.ioff()
         plt.close(fig)
         print("Stopped real-time plotting")
+
+            # # in case buffer does not have enough samples yet, skip iterations until we have enough
+            # if data.shape[0] < window_samples:
+            #     plt.pause(update_interval)
+            #     continue
+
+            # # plot EEG channels only
+            # for i in range(n_channels):
+            #     lines[i].set_ydata(data[:,i])
+            # # print(f" average: {[float(np.mean(data[:,i])) for i in range(n_channels)]}")
+            
+            # # redraw
+            # now = time.time()
+            # if now - last_draw >= update_interval:
+            #     fig.canvas.draw()
+            #     fig.canvas.flush_events()
+            #     last_draw = now
+    # except Exception as e:
+    #     print(f"Failed to plot {e}")
+    
+    # finally:
+    #     plt.ioff()
+    #     plt.close(fig)
+    #     print("Stopped real-time plotting")
 
 def start_power_spectrum(plot_queue, fs, plot_duration=2.0, n_channels=8, update_interval=0.1, fmax=100):
     """
