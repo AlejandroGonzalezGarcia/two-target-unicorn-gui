@@ -18,7 +18,7 @@ psychopy:
     resolution: [2240, 1260] # [width, height] 
     window_size: [1200, 800] # [width, height] 
     fullscr: false # if false, window_size determines size of window
-    units: "pix" # pixels or 'deg' for deg of visual angle
+    units: "deg" # pixels or 'deg' for deg of visual angle
   
   ssvep:
     num_trials: 10 # number of trials
@@ -31,8 +31,8 @@ psychopy:
     num_stimuli: 2
     stimuli_shapes: ["circle", "square"] # shapes for stimuli in order
     stimuli_frequencies: [15, 10] # frequencies for stimuli in order
-    stimuli_position: [[-300, 0], [300,0 ]] # array of coordinates where each stimulus will be in order
-    stimuli_size: [300, [150, 150]] # units in pix, input per target depends on shape of target
+    stimuli_position: [[-7, 0], [7,0 ]] # array of coordinates where each stimulus will be in order
+    stimuli_size: [3, [2, 2]] # units in pix, input per target depends on shape of target
 
 
 

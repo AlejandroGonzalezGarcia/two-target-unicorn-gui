@@ -1,10 +1,17 @@
-from psychopy import visual, event, core
+from psychopy import visual, event, core, monitors
 import time
 from pathlib import Path
 import json
 from pylsl import local_clock
 
-def display_message(win, text, display_duration=2.0, location=(0,0), size=50.0):
+def define_mon(resolution, distance=57.0, width=52.0):
+    mon = monitors.Monitor("myMonitor")
+    mon.setWidth(width)
+    mon.setDistance(distance)
+    mon.setSizePix(resolution)
+    return mon
+
+def display_message(win, text, display_duration=2.0, location=(0,0), size=1.5):
     message = visual.TextStim(win, text=text, pos=location, height=size)
     message.draw()
     win.flip()
@@ -21,7 +28,7 @@ def create_fixation(win, targets, direction_to_look, location=[0,0]):
                     location = target.position
             print(f"location of fixation: {location}")
 
-        return visual.TextStim(win, text='+', color='red', height=20, pos=location)   
+        return visual.TextStim(win, text='+', color='red', height=1.0, pos=location)   
 
 
 def save_results(participant_id, data, folder="results"):

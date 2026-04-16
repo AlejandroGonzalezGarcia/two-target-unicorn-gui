@@ -1,7 +1,7 @@
 from psychopy import visual, event, core
 from .trials import Trial
 from .parameters import build_config
-from .utilities import display_message, save_results, save_to_project
+from .utilities import display_message, save_results, save_to_project, define_mon
 
 def run_experiment(stop_event=None, 
                    marker_queue=None, 
@@ -25,7 +25,10 @@ def run_experiment(stop_event=None,
         params = psychopy_params
 
     print(f"Participant: {participant_id}")
-    
+    print(params.monitor.units)
+    # ---- define monitor
+    mon = define_mon(params.monitor.resolution)
+
     #---- create window
     if params.monitor.fullscr == True:
         win = visual.Window(
@@ -37,6 +40,7 @@ def run_experiment(stop_event=None,
     else:
         win = visual.Window(
             size=params.monitor.window_size,
+            monitor=mon,
             units=params.monitor.units,
             color="grey",
             waitBlanking=True
